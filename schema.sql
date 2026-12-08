@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS student_data (
 );
 
 CREATE TABLE IF NOT EXISTS predictions (
-    student_id INTEGER PRIMARY KEY,
+    prediction_id SERIAL PRIMARY KEY,
+    student_id INTEGER NOT NULL UNIQUE,
     actual_result INTEGER NOT NULL,
     predicted_result INTEGER NOT NULL,
     is_correct BOOLEAN NOT NULL,
