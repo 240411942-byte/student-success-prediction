@@ -83,3 +83,18 @@ The model was evaluated on 79 test samples. Predictions are estimates, not guara
 ## Conclusion
 
 This project demonstrates the integration of database management, Python programming, machine learning, and graphical user interface development into a functional desktop application.
+
+## Dataset Source and License
+
+Cortez, P. (2008). Student Performance [Dataset].
+UCI Machine Learning Repository.
+
+Source: https://doi.org/10.24432/C5TG7T
+
+License: CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+This project uses the Mathematics dataset
+(student-mat.csv) containing 395 records.
+Five features are selected for model training,
+and G3 is converted into a binary pass/fail target.
