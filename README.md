@@ -1,100 +1,55 @@
-# Student Success Prediction System
+# Student Success Prediction
 
-**Developer:** Omar Badir
+Omar Badir · Software Engineering, Biruni University
 
-## Project Description
+The Flask app displays student results, supports search and filtering, estimates pass probability, and stores predictions in PostgreSQL. The interface supports Turkish, English, and Arabic.
 
-A machine learning application that predicts whether a student will pass or fail based on academic performance, study time, absences, and previous failures.
+## Run the Flask app on Windows
 
-## Technologies Used
+Install Python 3.14 and PostgreSQL. In pgAdmin, create an empty database named `student_success_web`. Open the repository in PyCharm and run these commands in its PowerShell terminal:
 
-- Python
-- PostgreSQL
-- SQL
-- Scikit-learn
-- Logistic Regression
-- Tkinter
-- Joblib
-- Psycopg
-- Python-dotenv
+```powershell
+Set-Location web
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item -LiteralPath .env.example -Destination .env
+```
 
-## Dataset
+If `py` does not list Python 3.14, use the full path to your Python 3.14 executable for the virtual environment command. In PyCharm, select `web\.venv\Scripts\python.exe` as the project interpreter.
 
-- Dataset: UCI Student Performance
-- Total students: 395
-- Training students: 316
-- Testing students: 79
+Open `web/.env` locally and set the PostgreSQL credentials for the new database. If you already have a local `.env`, keep it and verify its database settings before continuing. Clear any inherited `DATABASE_URL` or `DB_*` settings that point to another database. Keep `.env` private.
 
-## Model Performance
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app init-db
+.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1
+```
 
-| Metric | Result |
-|---|---:|
-| Accuracy | 87.34% |
-| Precision | 93.88% |
-| Recall | 86.79% |
-| F1-Score | 90.20% |
-| Correct predictions | 69 |
-| Incorrect predictions | 10 |
+Open [the local dashboard](http://127.0.0.1:5000/). Initialization imports 395 records into the empty student table. Run the commands from `web/`.
 
-## Project Features
+## Run the tests
 
-- PostgreSQL database integration
-- CSV data import
-- Machine learning model training
-- Prediction storage
-- Graphical user interface
-- Pass probability estimation
-- Input validation
-- Environment-based database configuration
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+node --test tests/theme.test.cjs
+```
 
-## Project Files
+The theme tests require Node.js. To enable the PostgreSQL integration test, create a separate empty database named `student_success_verify` in pgAdmin. Run the following in a fresh PowerShell terminal inside `web/`, with the same local PostgreSQL credentials and no inherited `DATABASE_URL`. The test seeds the verification database and writes one prediction. Use a fresh verification database for each run.
 
-- `database.py` — Database connection
-- `main.py` — Database connection test
-- `explore_data.py` — Data exploration
-- `import_data.py` — CSV data import
-- `train_from_db.py` — Model training
-- `student_model.pkl` — Saved model
-- `app.py` — Graphical user interface
-- `student-mat.csv` — Dataset
-- `.env` — Database configuration
-- `.gitignore` — Git exclusions
-- `pyproject.toml` — Project dependencies
-- `uv.lock` — Dependency lock file
+```powershell
+$env:DB_NAME = 'student_success_verify'
+$env:RUN_DATABASE_TESTS = '1'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Remove-Item Env:DB_NAME, Env:RUN_DATABASE_TESTS
+```
 
-## How to Run
+## Project files
 
-1. Install Python, PostgreSQL, and uv.
-2. Create the required database and tables.
-3. Configure the database connection in a local `.env` file.
-4. Run `uv sync`.
-5. Run `uv run python import_data.py`.
-6. Run `uv run python train_from_db.py`.
-7. Run `uv run python app.py`.
+- `web/` contains the Flask app, templates, static assets, database schema additions, and tests.
+- The repository root contains the original Tkinter app, training scripts, dataset, and saved model. See the [desktop app instructions](docs/Desktop_README.md).
+- [Architecture](docs/Mimari.md), [project report](docs/Proje_Raporu.md), and [defense notes](docs/Savunma_TR_AR.md) are available in Turkish, with Arabic in the defense notes.
 
-## Security
+## Dataset and model
 
-Database credentials are stored in a local `.env` file and must not be uploaded to GitHub.
+The project uses the 395 Mathematics records from P. Cortez, *Student Performance* (2008), UCI Machine Learning Repository. The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Dataset DOI](https://doi.org/10.24432/C5TG7T).
 
-## Limitations
-
-The model was evaluated on 79 test samples. Predictions are estimates, not guaranteed academic outcomes. The application requires the first and second period grades to make predictions.
-
-## Conclusion
-
-This project demonstrates the integration of database management, Python programming, machine learning, and graphical user interface development into a functional desktop application.
-
-## Dataset Source and License
-
-Cortez, P. (2008). Student Performance [Dataset].
-UCI Machine Learning Repository.
-
-Source: https://doi.org/10.24432/C5TG7T
-
-License: CC BY 4.0
-https://creativecommons.org/licenses/by/4.0/
-
-This project uses the Mathematics dataset
-(student-mat.csv) containing 395 records.
-Five features are selected for model training,
-and G3 is converted into a binary pass/fail target.
+The logistic regression model achieved 87.34% accuracy (69 of 79 correct), 93.88% precision, 86.79% recall, and a 90.20% F1 score on the held-out samples. These results describe the held-out split. The model uses study time, absences, previous failures, and the first two period grades.

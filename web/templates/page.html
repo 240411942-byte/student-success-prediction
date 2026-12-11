@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t[view] }} · {{ t.title }}</title>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+    <div class="header-inner">
+        <a class="brand" href="{{ url_for('dashboard') }}"><span aria-hidden="true">↗</span>{{ t.title }}</a>
+        <div class="preferences">
+            <div class="languages" role="group" aria-label="{{ t.language }}">
+            {% for code, name in [('ar','العربية'), ('tr','Türkçe'), ('en','English')] %}
+                <a href="{{ language_link(code) }}" lang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}>{{ name }}</a>
+            {% endfor %}
+            </div>
+            <button type="button" id="theme" data-light="{{ t.day }}" data-dark="{{ t.night }}">{{ t.night }}</button>
+        </div>
+        <nav>
+        {% for key in ('dashboard','students','predict','performance','history') %}
+            <a href="{{ url_for(key) }}" {% if view == key or (view == 'result' and key == 'history') %}aria-current="page"{% endif %}>{{ t[key] }}</a>
+        {% endfor %}
+        </nav>
+    </div>
+</header>
+<main>
+<h1>{{ t[view] }}</h1>
+{% macro table(columns, rows, prediction=false) %}
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ t[view] }}"><table>
+<thead><tr>{% for key in columns %}<th scope="col">{{ t[key] }}</th>{% endfor %}<th scope="col">{{ t.status }}</th>{% if prediction %}<th scope="col">{{ t.probability }}</th><th scope="col">{{ t.date }}</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}
+{% set passed = row.predicted_result == 1 if prediction else row.g3 is not none and row.g3 >= 10 %}
+<tr>{% for key in columns %}<td>{% if prediction and key == 'id' %}<a href="{{ url_for('prediction_result', entry_id=row.id) }}">{{ row.id }}</a>{% else %}{{ row[key] if row[key] is not none else '—' }}{% endif %}</td>{% endfor %}
+<td>{% if not prediction and row.g3 is none %}—{% else %}<span class="pill {{ 'pass' if passed else 'fail' }}">{{ t.passed if passed else t.failed }}</span>{% endif %}</td>
+{% if prediction %}<td>{{ '%.1f'|format(row.pass_probability * 100) }}%</td><td><bdi>{{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</bdi></td>{% endif %}</tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p class="empty">{{ t.empty }}</p>{% endif %}
+{% endmacro %}
+{% macro pagination() %}
+<div class="pagination">
+{% if page > 1 %}<a class="button" href="{{ url_for(view, page=page-1, id=request.args.get('id'), status=request.args.get('status')) }}">{{ t.previous }}</a>{% endif %}
+<span>{{ page }}</span>
+{% if more %}<a class="button" href="{{ url_for(view, page=page+1, id=request.args.get('id'), status=request.args.get('status')) }}">{{ t.next }}</a>{% endif %}
+</div>
+{% endmacro %}
+{% macro card(label, value) %}<article class="card"><span>{{ label }}</span><strong>{{ value }}</strong></article>{% endmacro %}
+{% if view == 'dashboard' %}
+<div class="cards">{{ card(t.total, counts.total) }}{{ card(t.passed, counts.passed) }}{{ card(t.average, counts.average if counts.average is not none else '—') }}{{ card(t.history, history.total) }}</div>
+<section class="panel">
+<h2>{{ t.distribution }}</h2>
+{% if grades %}
+<div class="bars">{% for row in grades %}
+<div class="bar"><span>{{ row.g3 }}</span><meter min="0" max="{{ peak }}" value="{{ row.n }}" aria-label="{{ t.grade }} {{ row.g3 }}"></meter><span>{{ row.n }}</span></div>
+{% endfor %}</div>
+{% else %}<p>{{ t.empty }}</p>{% endif %}
+</section>
+{% elif view == 'students' %}
+<form class="filters panel" method="get" action="{{ url_for('students') }}">
+<label>{{ t.student_id }}<input name="id" inputmode="numeric" maxlength="10" value="{{ request.args.get('id', '') }}"></label>
+<label>{{ t.status }}<select name="status">
+{% for val,label in [('',t.all),('pass',t.passed),('fail',t.failed)] %}<option value="{{ val }}" {% if request.args.get('status','') == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+</select></label><button>{{ t.filter }}</button>
+</form>
+{{ table(['student_id','studytime','absences','failures','g1','g2','g3'], rows) }}{{ pagination() }}
+{% elif view == 'predict' %}
+<section class="panel narrow">
+<p>{{ t.predictnote }}</p>
+{% if invalid %}<p class="pill fail" role="alert">{{ t.invalid }}</p>{% endif %}
+<form method="post" action="{{ url_for('predict') }}">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<div class="form-grid">
+{% for key, bounds in features.items() %}
+<label>{{ t[key] }} {% if key != 'absences' %}<small>({{ bounds[0] }}–{{ bounds[1] }})</small>{% endif %}
+<input type="number" name="{{ key }}" min="{{ bounds[0] }}" max="{{ bounds[1] }}" step="1" value="{{ request.form.get(key,'') }}" required {% if key == 'studytime' %}aria-describedby="study-hint"{% endif %}>
+{% if key == 'studytime' %}<small id="study-hint">{{ t.studyhint }}</small>{% endif %}
+</label>
+{% endfor %}</div>
+<button>{{ t.submit }}</button>
+</form>
+</section>
+{% elif view == 'history' %}
+{{ table(['id','studytime','absences','failures','g1','g2'], rows, true) }}{{ pagination() }}
+{% elif view == 'result' %}
+<div class="cards">{{ card(t.status, t.passed if result.predicted_result == 1 else t.failed) }}{{ card(t.probability, '%.1f%%'|format(result.pass_probability * 100)) }}</div>
+{{ table(['id','studytime','absences','failures','g1','g2'], [result], true) }}
+{% elif view == 'performance' %}
+<p class="lede">{{ t.summary }}</p>
+<div class="cards">{{ card(t.train,evaluation.train) }}{{ card(t.test,evaluation.test) }}{% for metric in ('accuracy','precision','recall','f1') %}{{ card(t[metric], '%.2f%%'|format(evaluation[metric]*100)) }}{% endfor %}</div>
+<section class="panel">
+<h2>{{ t.confusion }}</h2>
+<div class="table-wrap"><table class="matrix">
+<thead><tr><th>{{ t.actual }} / {{ t.predicted }}</th><th scope="col">{{ t.failed }}</th><th scope="col">{{ t.passed }}</th></tr></thead>
+<tbody><tr><th scope="row">{{ t.failed }}</th><td class="correct">{{ evaluation.tn }}</td><td>{{ evaluation.fp }}</td></tr>
+<tr><th scope="row">{{ t.passed }}</th><td>{{ evaluation.fn }}</td><td class="correct">{{ evaluation.tp }}</td></tr></tbody>
+</table></div>
+<div class="bars metric-bars">
+{% for metric in ('accuracy','precision','recall','f1') %}
+<div class="bar"><span>{{ t[metric] }}</span><meter min="0" max="1" value="{{ evaluation[metric] }}" aria-label="{{ t[metric] }}"></meter><span>{{ '%.2f%%'|format(evaluation[metric]*100) }}</span></div>
+{% endfor %}
+</div>
+</section>
+{% elif view == 'unavailable' %}
+<p class="panel">{{ t.dbnote }}</p>
+{% elif view.startswith('error_') %}
+<a class="button" href="{{ url_for('dashboard') }}">{{ t.dashboard }}</a>
+{% endif %}
+</main>
+</body>
+</html>

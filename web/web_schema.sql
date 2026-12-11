@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS web_predictions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    studytime INTEGER NOT NULL CHECK (studytime BETWEEN 1 AND 4),
+    absences INTEGER NOT NULL CHECK (absences >= 0),
+    failures INTEGER NOT NULL CHECK (failures BETWEEN 0 AND 3),
+    g1 INTEGER NOT NULL CHECK (g1 BETWEEN 0 AND 20),
+    g2 INTEGER NOT NULL CHECK (g2 BETWEEN 0 AND 20),
+    predicted_result INTEGER NOT NULL CHECK (predicted_result IN (0, 1)),
+    pass_probability DOUBLE PRECISION NOT NULL CHECK (pass_probability BETWEEN 0 AND 1),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
